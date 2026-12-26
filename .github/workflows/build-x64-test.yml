@@ -1,0 +1,25 @@
+name: Build Windows x64 (auto-jump test)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-x64
+      - name: Test picker start_folders
+        run: cargo test -p rf-app start_folder_tests
+      - name: Release build (x64)
+        run: cargo build --release -p rf-app -p rf-dialog
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustyfiles-x64
+          path: |
+            target/release/rustyfiles.exe
+            target/release/rustyfiles_dialog.dll
+          if-no-files-found: error
