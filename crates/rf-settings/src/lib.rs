@@ -1618,6 +1618,10 @@ pub struct Settings {
     pub pages_in_new_tab: bool,
     /// The details shown when the pointer rests on an item (size, dates, a picture's size). Issue 264: some find them in the way.
     pub item_hover_details: bool,
+    /// Show a floating DirectLook preview card when hovering over a file (Pulse-style hover preview). Off by default.
+    pub item_hover_preview: bool,
+    /// Maximum fraction of the screen work area used by the hover preview card, in percent (40, 55, 60, 70, 85).
+    pub item_hover_preview_size: u8,
     /// A folder opened from outside (Win+E, the desktop, another program) gets a window of its own instead of a tab in the newest
     /// window (issue 77). Off by default.
     pub launch_in_new_window: bool,
@@ -3003,6 +3007,8 @@ impl Default for Settings {
             ctrl_9_last_tab: true,
             pages_in_new_tab: false,
             item_hover_details: true,
+            item_hover_preview: false,
+            item_hover_preview_size: 60,
             launch_in_new_window: false,
             reuse_window_on_launch: false,
             sessions_in_this_window: false,
