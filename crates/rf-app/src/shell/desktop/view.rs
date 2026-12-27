@@ -1300,7 +1300,8 @@ impl DesktopView {
             el = el
                 .when(nlines > label::NORMAL_LINES, |d| d.block_mouse_except_scroll())
                 .on_hover(cx.listener(move |this, hovered: &bool, window, cx| {
-                    if !cx.global::<crate::settings::Settings>().item_hover_preview {
+                    let s = cx.global::<crate::settings::Settings>();
+                    if !s.item_hover_preview || !s.item_hover_preview_desktop {
                         return;
                     }
                     let hwnd = crate::look::window::hwnd_of(window);
