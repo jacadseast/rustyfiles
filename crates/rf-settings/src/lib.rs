@@ -1622,6 +1622,8 @@ pub struct Settings {
     pub item_hover_preview: bool,
     /// Maximum fraction of the screen work area used by the hover preview card, in percent (40, 55, 60, 70, 85).
     pub item_hover_preview_size: u8,
+    /// Delay in milliseconds before the hover preview card opens (150..800, default 350).
+    pub item_hover_preview_delay_ms: u16,
     /// A folder opened from outside (Win+E, the desktop, another program) gets a window of its own instead of a tab in the newest
     /// window (issue 77). Off by default.
     pub launch_in_new_window: bool,
@@ -3009,6 +3011,7 @@ impl Default for Settings {
             item_hover_details: true,
             item_hover_preview: false,
             item_hover_preview_size: 60,
+            item_hover_preview_delay_ms: 350,
             launch_in_new_window: false,
             reuse_window_on_launch: false,
             sessions_in_this_window: false,
