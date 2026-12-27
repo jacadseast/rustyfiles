@@ -37,17 +37,20 @@ impl Viewer for InfoCard {
         let (exists, is_dir) = (f.exists, f.is_dir);
         self.view = Some(cx.new(|cx| InfoView::new(path, exists, is_dir, images, cx)));
         // (up to ten lines for a package, seven for an ELF file)
-        let h = if f.exists && !f.is_dir && rf_win::apppkg::kind_of(&f.path).is_some() {
-            380.0
+        let dir_list = f.exists && f.is_dir && !is_drive_root(&f.path);
+        let (w, h) = if dir_list {
+            (560.0, 480.0)
+        } else if f.exists && !f.is_dir && rf_win::apppkg::kind_of(&f.path).is_some() {
+            (520.0, 380.0)
         } else if f.exists && !f.is_dir && f.head.starts_with(b"ELF") {
-            300.0
+            (520.0, 300.0)
         } else if f.exists && !f.is_dir && (is_pe_ext(&f.path) || has_ext(&f.path, &["cer", "crt", "der", "pem"])) {
-            260.0
+            (520.0, 260.0)
         } else {
-            210.0
+            (520.0, 210.0)
         };
-        let mut p = Prepared::new((520.0, h), super::file_name(&f.path));
-        p.resizable = false;
+        let mut p = Prepared::new((w, h), super::file_name(&f.path));
+        p.resizable = dir_list;
         p
     }
     fn render(&mut self, _window: &mut Window, _cx: &mut App) -> AnyElement {
@@ -68,6 +71,8 @@ pub struct InfoView {
     images: Entity<ImageCache>,
     /// Klasör: (dosya, klasör, bayt, bitti mi).
     folder: Option<(u64, u64, u64, bool)>,
+    /// Direct children of a folder: (items: (name, is_dir, size), hidden_more_count).
+    children: Option<(Vec<(String, bool, u64)>, usize)>,
     /// Sürücü kökü: (boş, toplam, etiket).
     drive: Option<(u64, u64, String)>,
     /// Programs and libraries: version resource and architecture.
@@ -120,7 +125,7 @@ impl InfoView {
             let kind = if m.is_dir() { EntryKind::Dir } else { EntryKind::File };
             Entry::new(&name, kind, m.len(), ms(m.modified()), ms(m.created()), 0)
         });
-        let mut v = Self { path, exists, entry, images, folder: None, drive: None, pe: None, cert: None, app: None, app_icon: None, elf: None, cancel: Default::default() };
+        let mut v = Self { path, exists, entry, images, folder: None, children: None, drive: None, pe: None, cert: None, app: None, app_icon: None, elf: None, cancel: Default::default() };
         if is_dir && is_drive_root(&v.path) {
             let root = v.path.clone();
             let task = cx.background_spawn(async move { rf_win::volume::volume_info(&root).ok() });
@@ -135,6 +140,7 @@ impl InfoView {
             .detach();
         } else if is_dir {
             v.count_folder(cx);
+            v.list_folder_children(cx);
         } else if exists && has_ext(&v.path, &["cer", "crt", "der", "pem"]) {
             let file = v.path.clone();
             let task = cx.background_spawn(async move { rf_win::cert::info(&file) });
@@ -227,6 +233,38 @@ impl InfoView {
                     break;
                 }
             }
+        })
+        .detach();
+    }
+
+    fn list_folder_children(&mut self, cx: &mut Context<Self>) {
+        let dir = self.path.clone();
+        let task = cx.background_spawn(async move {
+            let mut items: Vec<(String, bool, u64)> = Vec::new();
+            if let Ok(rd) = std::fs::read_dir(&dir) {
+                for e in rd.flatten() {
+                    let name = e.file_name().to_string_lossy().into_owned();
+                    if name.is_empty() {
+                        continue;
+                    }
+                    let meta = e.metadata().ok();
+                    let is_dir = meta.as_ref().map_or(false, |m| m.is_dir());
+                    let size = meta.as_ref().map_or(0, |m| if is_dir { 0 } else { m.len() });
+                    items.push((name, is_dir, size));
+                }
+            }
+            items.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.to_lowercase().cmp(&b.0.to_lowercase())));
+            const MAX_ITEMS: usize = 80;
+            let more = items.len().saturating_sub(MAX_ITEMS);
+            items.truncate(MAX_ITEMS);
+            (items, more)
+        });
+        cx.spawn(async move |this, cx| {
+            let res = task.await;
+            let _ = this.update(cx, |v, cx| {
+                v.children = Some(res);
+                cx.notify();
+            });
         })
         .detach();
     }
@@ -354,6 +392,68 @@ impl Render for InfoView {
                 lines.push(line(&p, t!("Değiştirme"), format::datetime(e.modified_ms)));
             }
         }
+        if self.folder.is_some() {
+            let list_body: AnyElement = match &self.children {
+                None => div().p_3().text_sm().text_color(p.text_secondary).child(t!("Açılıyor…")).into_any_element(),
+                Some((items, _)) if items.is_empty() => div().p_3().text_sm().text_color(p.text_secondary).child(t!("Empty folder")).into_any_element(),
+                Some((items, more)) => {
+                    let mut rows: Vec<AnyElement> = items
+                        .iter()
+                        .map(|(item_name, is_dir, sz)| {
+                            let ic = if *is_dir { L::Folder } else { L::File };
+                            let ic_col = if *is_dir { p.accent } else { p.text_secondary };
+                            h_flex()
+                                .w_full()
+                                .px_2()
+                                .py_1()
+                                .gap_2()
+                                .items_center()
+                                .rounded(px(5.))
+                                .child(Icon::new(ic).size(px(15.)).flex_shrink_0().text_color(ic_col))
+                                .child(div().flex_1().min_w_0().text_sm().text_color(p.text).truncate().child(crate::rtl::display_text(item_name)))
+                                .when(!*is_dir, |d| d.child(div().flex_shrink_0().text_xs().text_color(p.text_secondary).child(format::size(*sz))))
+                                .into_any_element()
+                        })
+                        .collect();
+                    if *more > 0 {
+                        rows.push(div().px_2().py_1().text_xs().text_color(p.text_secondary).child(format!("+ {more} …")).into_any_element());
+                    }
+                    v_flex().id("dl-folder-list").flex_1().min_h_0().overflow_y_scroll().gap_0p5().children(rows).into_any_element()
+                }
+            };
+            return v_flex()
+                .size_full()
+                .p_4()
+                .gap_3()
+                .child(
+                    h_flex()
+                        .flex_shrink_0()
+                        .gap_3()
+                        .items_center()
+                        .child(
+                            div()
+                                .size(px(56.))
+                                .flex_shrink_0()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .map(|d| match thumb {
+                                    Some(img) => d.child(gpui::img(img).max_w(px(56.)).max_h(px(56.)).object_fit(ObjectFit::Contain)).into_any_element(),
+                                    None => d.child(Icon::new(L::Folder).size(px(40.)).text_color(p.accent)).into_any_element(),
+                                }),
+                        )
+                        .child(
+                            v_flex()
+                                .min_w_0()
+                                .gap_0p5()
+                                .child(div().text_base().font_weight(FontWeight::SEMIBOLD).text_color(p.text).truncate().child(crate::rtl::display_text(&name)))
+                                .children(lines),
+                        ),
+                )
+                .child(div().h(px(1.)).w_full().bg(p.border))
+                .child(list_body)
+                .into_any_element();
+        }
         h_flex()
             .size_full()
             .p_5()
@@ -381,6 +481,7 @@ impl Render for InfoView {
                     .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).text_color(p.text).truncate().child(crate::rtl::display_text(&name)))
                     .children(lines),
             )
+            .into_any_element()
     }
 }
 
