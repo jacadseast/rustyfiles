@@ -252,6 +252,7 @@ struct HoverTipHost {
     looker: Option<Task<()>>,
     shown: bool,
     hover_preview_open: bool,
+    desktop_owner: bool,
     generation: u64,
 }
 
@@ -269,6 +270,7 @@ fn host_g(cx: &mut App) -> &mut HoverTipHost {
             looker: None,
             shown: false,
             hover_preview_open: false,
+            desktop_owner: false,
             generation: 0,
         });
     }
@@ -282,12 +284,42 @@ pub fn hover(anchor: Option<(ItemTipKey, ItemTipData)>, cx: &mut App) {
     }
     let input = match anchor {
         Some((key, data)) => {
-            host_g(cx).anchor = Some((key.clone(), data));
+            let h = host_g(cx);
+            h.desktop_owner = false;
+            h.anchor = Some((key.clone(), data));
             TipInput::Item(Some(key))
         }
         None => TipInput::Item(None),
     };
     feed(input, cx);
+}
+
+/// Hover preview trigger for RustyFiles' desktop cover icons (does not require foreground focus).
+pub fn hover_desktop_item(owner_hwnd: isize, path: PathBuf, scale: f32, cx: &mut App) {
+    if cfg!(target_os = "linux") {
+        return;
+    }
+    let key: ItemTipKey = (owner_hwnd, path.to_string_lossy().into_owned());
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let data = ItemTipData {
+        measure: None,
+        entry: Entry::new(&name, rf_core::EntryKind::File, 0, 0, 0, 0),
+        path: Some(path),
+        folder_size: None,
+        media: Vec::new(),
+        git: None,
+        dark: false,
+        owner_hwnd,
+        scale,
+        work: Rect { left: 0, top: 0, right: 0, bottom: 0 },
+        display: None,
+    };
+    {
+        let h = host_g(cx);
+        h.desktop_owner = true;
+        h.anchor = Some((key.clone(), data));
+    }
+    feed(TipInput::Item(Some(key)), cx);
 }
 
 /// The pointer left the item with this key (see `TipInput::Leave`).
@@ -376,7 +408,7 @@ fn feed(input: TipInput<ItemTipKey>, cx: &mut App) {
     let dwell_ms = cx
         .try_global::<crate::settings::Settings>()
         .filter(|s| s.item_hover_preview)
-        .map_or(DWELL_MS, |_| 350);
+        .map_or(DWELL_MS, |s| s.item_hover_preview_delay_ms.clamp(50, 3000) as u64);
     let host = host_g(cx);
     let now = host.t0.elapsed().as_millis() as u64;
     let out = host.machine.input_with_dwell(now, input, dwell_ms);
@@ -487,7 +519,8 @@ fn show_now(key: ItemTipKey, is_swap: bool, cx: &mut App) {
     else {
         return;
     };
-    if data.owner_hwnd == 0 || rf_win::dock::foreground_root() != data.owner_hwnd {
+    let desktop_owner = h.desktop_owner;
+    if !desktop_owner && (data.owner_hwnd == 0 || rf_win::dock::foreground_root() != data.owner_hwnd) {
         dismiss(cx);
         return;
     }
@@ -498,7 +531,7 @@ fn show_now(key: ItemTipKey, is_swap: bool, cx: &mut App) {
     let (hover_preview, size_pct, show_details) = cx
         .try_global::<crate::settings::Settings>()
         .map_or((false, 60, true), |s| (s.item_hover_preview, s.item_hover_preview_size, s.item_hover_details));
-    if hover_preview && !data.entry.is_dir() && let Some(path) = data.path.clone() {
+    if hover_preview && let Some(path) = data.path.clone() {
         if let Some(m) = cx.try_global::<HoverTipHost>().and_then(|h| h.made.clone()) {
             geo::hide(m.hwnd);
         }
