@@ -6536,6 +6536,46 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         Some(t!("İşaretçi bir öğenin üzerinde durunca boyutu, tarihleri ve resmin boyutlarını gösteren kutu")),
         sw("hover-details", p, s.item_hover_details, |s, v| s.item_hover_details = v),
     ));
+    v.push(card(
+        p,
+        L::Eye,
+        t!("Hover preview card"),
+        Some(t!("Show a floating preview card when hovering over a file, preserving its natural aspect ratio")),
+        sw("hover-preview", p, s.item_hover_preview, |s, v| s.item_hover_preview = v),
+    ));
+    let hp_size = s.item_hover_preview_size;
+    let hp_size_label = |n: u8| match n {
+        40 => t!("40% (Compact)"),
+        55 => t!("55% (Medium)"),
+        70 => t!("70% (Large)"),
+        85 => t!("85% (Extra large)"),
+        _ => t!("60% (Balanced)"),
+    };
+    let hp_size_card = card(
+        p,
+        L::Maximize2,
+        t!("Hover preview card size"),
+        Some(t!("Maximum size of the floating hover preview relative to your screen; file aspect ratio is preserved")),
+        crate::select_box::select_box("hover-preview-size", p, hp_size_label(hp_size), move |cx| {
+            let cur = cx.global::<Settings>().item_hover_preview_size;
+            [40u8, 55, 60, 70, 85]
+                .into_iter()
+                .map(|n| {
+                    Choice::new(hp_size_label(n), n == cur, move |_, cx| {
+                        settings::update(cx, move |s| s.item_hover_preview_size = n)
+                    })
+                })
+                .collect()
+        }),
+    );
+    v.push(needs_on(
+        p,
+        "hover-preview-size-on",
+        s.item_hover_preview,
+        t!("Hover preview card"),
+        hp_size_card,
+        |_, cx| settings::update(cx, |s| s.item_hover_preview = true),
+    ));
     v.push(section(p, t!("Klasörde yazmak")));
     // what typing in a folder's list does: select (Explorer), filter (issue 106), or the search box (Discord, 2026-11-30)
     let typing = |s: &Settings| if s.type_to_search { 2 } else if s.type_to_filter && s.filter_arrow_navigation { 3 } else if s.type_to_filter { 1 } else { 0 };
