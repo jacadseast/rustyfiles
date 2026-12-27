@@ -6576,6 +6576,39 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         hp_size_card,
         |_, cx| settings::update(cx, |s| s.item_hover_preview = true),
     ));
+    let hp_delay = s.item_hover_preview_delay_ms;
+    let hp_delay_label = |ms: u16| match ms {
+        150 => t!("150 ms (Instant)"),
+        250 => t!("250 ms (Fast)"),
+        500 => t!("500 ms (Relaxed)"),
+        800 => t!("800 ms (Slow)"),
+        _ => t!("350 ms (Balanced)"),
+    };
+    let hp_delay_card = card(
+        p,
+        L::Info,
+        t!("Hover preview delay"),
+        Some(t!("How long the pointer must rest on an item before the floating preview opens")),
+        crate::select_box::select_box("hover-preview-delay", p, hp_delay_label(hp_delay), move |cx| {
+            let cur = cx.global::<Settings>().item_hover_preview_delay_ms;
+            [150u16, 250, 350, 500, 800]
+                .into_iter()
+                .map(|ms| {
+                    Choice::new(hp_delay_label(ms), ms == cur, move |_, cx| {
+                        settings::update(cx, move |s| s.item_hover_preview_delay_ms = ms)
+                    })
+                })
+                .collect()
+        }),
+    );
+    v.push(needs_on(
+        p,
+        "hover-preview-delay-on",
+        s.item_hover_preview,
+        t!("Hover preview card"),
+        hp_delay_card,
+        |_, cx| settings::update(cx, |s| s.item_hover_preview = true),
+    ));
     v.push(section(p, t!("Klasörde yazmak")));
     // what typing in a folder's list does: select (Explorer), filter (issue 106), or the search box (Discord, 2026-11-30)
     let typing = |s: &Settings| if s.type_to_search { 2 } else if s.type_to_filter && s.filter_arrow_navigation { 3 } else if s.type_to_filter { 1 } else { 0 };
