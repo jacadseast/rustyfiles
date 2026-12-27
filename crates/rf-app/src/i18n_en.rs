@@ -4399,6 +4399,15 @@ pub const EN: &[(&str, &str)] = &[
     ("Bağlantı hedefi", "Link target"),
     ("Başka bir bilgisayardaki klasörler", "Folders on another computer"),
     ("Bu dosya adı komut satırı programına verilmedi: program onu komut olarak okurdu.", "The file wasn't passed to the command line program: it would read the name as a command."),
+    ("Hover preview card", "Hover preview card"),
+    ("Show a floating preview card when hovering over a file, preserving its natural aspect ratio", "Show a floating preview card when hovering over a file, preserving its natural aspect ratio"),
+    ("Hover preview card size", "Hover preview card size"),
+    ("Maximum size of the floating hover preview relative to your screen; file aspect ratio is preserved", "Maximum size of the floating hover preview relative to your screen; file aspect ratio is preserved"),
+    ("40% (Compact)", "40% (Compact)"),
+    ("55% (Medium)", "55% (Medium)"),
+    ("60% (Balanced)", "60% (Balanced)"),
+    ("70% (Large)", "70% (Large)"),
+    ("85% (Extra large)", "85% (Extra large)"),
 ];
 
 
