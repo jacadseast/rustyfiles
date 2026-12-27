@@ -409,7 +409,7 @@ impl Render for InfoView {
                                 .gap_2()
                                 .items_center()
                                 .rounded(px(5.))
-                                .child(Icon::new(ic).size(px(15.)).flex_shrink_0().text_color(ic_col))
+                                .child(div().flex_shrink_0().child(Icon::new(ic).size(px(15.)).text_color(ic_col)))
                                 .child(div().flex_1().min_w_0().text_sm().text_color(p.text).truncate().child(crate::rtl::display_text(item_name)))
                                 .when(!*is_dir, |d| d.child(div().flex_shrink_0().text_xs().text_color(p.text_secondary).child(format::size(*sz))))
                                 .into_any_element()
