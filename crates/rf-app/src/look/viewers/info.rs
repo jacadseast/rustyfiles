@@ -35,9 +35,10 @@ impl Viewer for InfoCard {
         let images = crate::look::LookManager::images(cx);
         let path = f.path.clone();
         let (exists, is_dir) = (f.exists, f.is_dir);
-        self.view = Some(cx.new(|cx| InfoView::new(path, exists, is_dir, images, cx)));
+        let show_contents = cx.try_global::<crate::settings::Settings>().is_some_and(|s| s.look_folder_contents);
+        self.view = Some(cx.new(|cx| InfoView::new(path, exists, is_dir, show_contents, images, cx)));
         // (up to ten lines for a package, seven for an ELF file)
-        let dir_list = f.exists && f.is_dir && !is_drive_root(&f.path);
+        let dir_list = show_contents && f.exists && f.is_dir && !is_drive_root(&f.path);
         let (w, h) = if dir_list {
             (560.0, 480.0)
         } else if f.exists && !f.is_dir && rf_win::apppkg::kind_of(&f.path).is_some() {
@@ -72,6 +73,7 @@ pub struct InfoView {
     /// Klasör: (dosya, klasör, bayt, bitti mi).
     folder: Option<(u64, u64, u64, bool)>,
     /// Direct children of a folder: (items: (name, is_dir, size), hidden_more_count).
+    show_contents: bool,
     children: Option<(Vec<(String, bool, u64)>, usize)>,
     /// Sürücü kökü: (boş, toplam, etiket).
     drive: Option<(u64, u64, String)>,
@@ -118,14 +120,14 @@ fn is_drive_root(p: &Path) -> bool {
 }
 
 impl InfoView {
-    fn new(path: PathBuf, exists: bool, is_dir: bool, images: Entity<ImageCache>, cx: &mut Context<Self>) -> Self {
+    fn new(path: PathBuf, exists: bool, is_dir: bool, show_contents: bool, images: Entity<ImageCache>, cx: &mut Context<Self>) -> Self {
         cx.observe(&images, |_, _, cx| cx.notify()).detach();
         let entry = std::fs::metadata(&path).ok().map(|m| {
             let name = super::file_name(&path);
             let kind = if m.is_dir() { EntryKind::Dir } else { EntryKind::File };
             Entry::new(&name, kind, m.len(), ms(m.modified()), ms(m.created()), 0)
         });
-        let mut v = Self { path, exists, entry, images, folder: None, children: None, drive: None, pe: None, cert: None, app: None, app_icon: None, elf: None, cancel: Default::default() };
+        let mut v = Self { path, exists, entry, images, folder: None, show_contents, children: None, drive: None, pe: None, cert: None, app: None, app_icon: None, elf: None, cancel: Default::default() };
         if is_dir && is_drive_root(&v.path) {
             let root = v.path.clone();
             let task = cx.background_spawn(async move { rf_win::volume::volume_info(&root).ok() });
@@ -140,7 +142,9 @@ impl InfoView {
             .detach();
         } else if is_dir {
             v.count_folder(cx);
-            v.list_folder_children(cx);
+            if show_contents {
+                v.list_folder_children(cx);
+            }
         } else if exists && has_ext(&v.path, &["cer", "crt", "der", "pem"]) {
             let file = v.path.clone();
             let task = cx.background_spawn(async move { rf_win::cert::info(&file) });
@@ -392,7 +396,7 @@ impl Render for InfoView {
                 lines.push(line(&p, t!("Değiştirme"), format::datetime(e.modified_ms)));
             }
         }
-        if self.folder.is_some() {
+        if self.show_contents && self.folder.is_some() {
             let list_body: AnyElement = match &self.children {
                 None => div().p_3().text_sm().text_color(p.text_secondary).child(t!("Açılıyor…")).into_any_element(),
                 Some((items, _)) if items.is_empty() => div().p_3().text_sm().text_color(p.text_secondary).child(t!("Empty folder")).into_any_element(),
