@@ -4416,6 +4416,12 @@ pub const EN: &[(&str, &str)] = &[
     ("500 ms (Relaxed)", "500 ms (Relaxed)"),
     ("800 ms (Slow)", "800 ms (Slow)"),
     ("Empty folder", "Empty folder"),
+    ("Hover preview", "Hover preview"),
+    ("Show a floating preview card when hovering over an item, preserving its natural aspect ratio", "Show a floating preview card when hovering over an item, preserving its natural aspect ratio"),
+    ("Hover preview on desktop", "Hover preview on desktop"),
+    ("Also trigger the floating hover preview card when hovering over desktop icons", "Also trigger the floating hover preview card when hovering over desktop icons"),
+    ("Show folder contents in DirectLook", "Show folder contents in DirectLook"),
+    ("List files and subfolders inside a folder when previewing it with DirectLook", "List files and subfolders inside a folder when previewing it with DirectLook"),
 ];
 
 
