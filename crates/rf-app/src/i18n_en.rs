@@ -4408,6 +4408,14 @@ pub const EN: &[(&str, &str)] = &[
     ("60% (Balanced)", "60% (Balanced)"),
     ("70% (Large)", "70% (Large)"),
     ("85% (Extra large)", "85% (Extra large)"),
+    ("Hover preview delay", "Hover preview delay"),
+    ("How long the pointer must rest on an item before the floating preview opens", "How long the pointer must rest on an item before the floating preview opens"),
+    ("150 ms (Instant)", "150 ms (Instant)"),
+    ("250 ms (Fast)", "250 ms (Fast)"),
+    ("350 ms (Balanced)", "350 ms (Balanced)"),
+    ("500 ms (Relaxed)", "500 ms (Relaxed)"),
+    ("800 ms (Slow)", "800 ms (Slow)"),
+    ("Empty folder", "Empty folder"),
 ];
 
 
