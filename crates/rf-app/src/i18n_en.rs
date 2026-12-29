@@ -4528,6 +4528,8 @@ pub const EN: &[(&str, &str)] = &[
     ("Kart, masaüstü simgelerinin üzerine gelince de açılır", "Also trigger the floating hover preview card when hovering over desktop icons"),
     ("DirectLook'ta klasörün içini göster", "Show folder contents in DirectLook"),
     ("Bir klasör önizlenirken içindeki dosya ve klasörler listelenir", "List files and subfolders inside a folder when previewing it with DirectLook"),
+    ("Boş masaüstüne tıklayınca masaüstünü göster", "Click wallpaper to reveal desktop"),
+    ("Masaüstünün boş bir yerine tek tıklamak açık pencereleri gizler; tekrar tıklamak pencereleri geri getirir.", "Clicking empty space on the desktop hides open windows; clicking again restores them."),
 ];
 
 
